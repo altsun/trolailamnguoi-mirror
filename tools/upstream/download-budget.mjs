@@ -34,38 +34,45 @@ async function assertBudget(dir) {
 
 // Own the whole browser lifetime, not just the selected download promise.
 // The caller only promotes the staged file after this guard returns.
-export async function watchDownload(dir, perform, closeBrowser, interval = 100) {
+export async function watchDownload(dir, perform, closeBrowser, interval = 100, sample = assertBudget) {
   const controller = new AbortController();
   let stopped = false;
   let timer;
   let wake;
   let close;
   const closeOnce = () => close ??= Promise.resolve().then(closeBrowser);
+  const stopMonitor = () => {
+    stopped = true;
+    clearTimeout(timer);
+    wake?.();
+  };
   const monitor = async () => {
     while (!stopped) {
-      await assertBudget(dir);
+      await sample(dir);
       if (!stopped) await new Promise(resolve => { wake = resolve; timer = setTimeout(resolve, interval); });
     }
   };
   const work = (async () => {
-    await assertBudget(dir);
+    await sample(dir);
     controller.signal.throwIfAborted();
     const result = await perform(controller.signal);
-    await assertBudget(dir);
+    await sample(dir);
     await closeOnce();
-    await assertBudget(dir);
+    await sample(dir);
     return result;
   })();
+  const monitoring = monitor();
   try {
-    return await Promise.race([monitor(), work]);
+    const result = await Promise.race([monitoring, work]);
+    stopMonitor();
+    // A sample already in flight can still reject after the final scan passes.
+    await monitoring;
+    return result;
   } catch (error) {
+    stopMonitor();
     controller.abort(error);
     // Shutdown cancels all context downloads, including unselected ones.
-    await Promise.allSettled([closeOnce(), work]);
+    await Promise.allSettled([closeOnce(), work, monitoring]);
     throw error;
-  } finally {
-    stopped = true;
-    clearTimeout(timer);
-    wake?.();
   }
 }

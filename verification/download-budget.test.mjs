@@ -86,3 +86,55 @@ for (const breach of [null, ...phases]) for (const split of [false, true])
     }
   }
 console.log(`PASS: ${count} size states, ${traces} lifecycle traces; 3 containment wiring mutants rejected`);
+
+// Finite scheduler model: enumerate the two completion orders and the two
+// outcomes for each participant. Gates control the production watchdog with
+// simulated I/O, including a final clean sample while an earlier one is pending.
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; });
+  return {promise, resolve, reject};
+}
+const flush = () => new Promise(resolve => setImmediate(resolve));
+async function checkJoin(guard) {
+  let schedules = 0;
+  for (const first of ['work', 'sample'])
+    for (const workOk of [true, false]) for (const sampleOk of [true, false]) {
+      const work = deferred();
+      const pending = deferred();
+      let calls = 0, closes = 0, outcome;
+      const settlements = {
+        work: () => workOk ? work.resolve(9) : work.reject(new Error('fixture work failure')),
+        sample: () => sampleOk ? pending.resolve() : pending.reject(new Error('fixture sample rejected')),
+      };
+      const result = guard('fixture', () => work.promise, () => { closes++; }, 60_000,
+        () => ++calls === 2 ? pending.promise : Promise.resolve())
+        .then(value => { outcome = {value}; }, error => { outcome = {error}; });
+      // Let preflight complete and perform start, then release one gate.
+      await flush();
+      settlements[first]();
+      await flush();
+      const settledEarly = outcome !== undefined;
+      settlements[first === 'work' ? 'sample' : 'work']();
+      await result;
+      assert.equal(settledEarly, false, `settled with a gate pending: ${first}/${workOk}/${sampleOk}`);
+      assert.equal(closes, 1);
+      if (workOk && sampleOk) assert.equal(outcome.value, 9);
+      else assert.match(outcome.error.message, /fixture (sample rejected|work failure)/);
+      schedules++;
+    }
+  return schedules;
+}
+const budgetUrl = new URL('../tools/upstream/download-budget.mjs', import.meta.url);
+const budgetSource = readFileSync(budgetUrl, 'utf8')
+  .replace("'./source.mjs'", JSON.stringify(new URL('./source.mjs', budgetUrl).href));
+const schedules = await checkJoin(watchDownload);
+let rejectedMutants = 0;
+for (const token of ['await monitoring;', ', monitoring]);']) {
+  assert.ok(budgetSource.includes(token));
+  const mutant = budgetSource.replace(token, token === 'await monitoring;' ? '' : ']);');
+  const {watchDownload: mutated} = await import('data:text/javascript,' + encodeURIComponent(mutant));
+  await assert.rejects(checkJoin(mutated), /settled with a gate pending/);
+  rejectedMutants++;
+}
+console.log(`PASS: ${schedules} completion schedules; ${rejectedMutants} skipped-join mutants rejected`);

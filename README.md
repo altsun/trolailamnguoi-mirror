@@ -101,3 +101,13 @@ browser. The staged file is promoted only after a successful shutdown.
 This is sampled containment, not a hard filesystem quota: bytes can still
 exceed the threshold between samples. No live Icedrive traffic or actual
 browser scheduler is used by the verifier.
+
+The same command checks all 8 bounded completion schedules (transfer vs.
+in-flight sample, each success or failure) and rejects 2 mutants that skip
+joining the sampler. The result must not settle while either gate is pending;
+promotion requires both to succeed. This models promise ordering with fake I/O,
+not Chromium timing or growth between samples.
+
+Cùng lệnh trên kiểm tra đủ 8 thứ tự/kết quả trong mô hình hữu hạn và bắt được
+2 đối chứng bỏ bước chờ lượt quét. Chỉ chấp nhận ZIP khi cả hai hoàn tất
+thành công. Mô hình dùng I/O giả, không chứng minh giới hạn cứng của Chromium.
