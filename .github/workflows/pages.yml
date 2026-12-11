@@ -41,7 +41,10 @@ jobs:
         env:
           MIRROR_RELEASE_TAG: ${{ inputs.release_tag }}
           MIRROR_PAUSE_UPSTREAM: ${{ vars.MIRROR_PAUSE_UPSTREAM }}
-        run: echo "mode=$(node tools/workflow-mode.mjs)" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          mode=$(node tools/workflow-mode.mjs)
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
   snapshot:
     name: Acquire and validate live snapshot
     needs: verify

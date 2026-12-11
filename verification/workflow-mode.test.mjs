@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { alreadyCurrent, mode } from '../tools/workflow-mode.mjs';
 
 const owner = 'altsun/trolailamnguoi-mirror';
@@ -56,3 +59,49 @@ const mutants = [
 ];
 mutants.forEach(mutant => assert.equal(validWiring(mutant), false));
 console.log(`PASS: ${count} routing states, ${freshnessStates} freshness states, ${mutants.length} weakened workflow controls rejected`);
+
+// Exercise the shipped shell fragment under Actions' explicit Bash semantics.
+const route = config.match(/^      - id: route\n[\s\S]*?^        shell: bash\n        run: \|\n((?: {10}[^\n]*\n)+)/m);
+assert.ok(route, 'missing Bash routing step');
+const shipped = route[1].replace(/^ {10}/gm, '');
+const legacy = 'echo "mode=$(node tools/workflow-mode.mjs)" >> "$GITHUB_OUTPUT"';
+const shellCases = [
+  ['workflow_dispatch', main, '', false, 'upstream'],
+  ['workflow_dispatch', main, 'snapshot-2026-12-11', false, 'release'],
+  ['workflow_dispatch', main, 'rollback-2026-12-11', true, 'release'],
+  ['workflow_dispatch', main, 'snapshot/2026', false, null],
+  ['workflow_dispatch', main, 'a'.repeat(101), false, null],
+  ['schedule', main, '', true, 'verify-only'],
+  ['pull_request', 'refs/pull/1/merge', '', false, 'verify-only'],
+  ['workflow_dispatch', 'refs/tags/snapshot-v1', 'snapshot-v1', false, 'verify-only'],
+];
+const temp = mkdtempSync(join(tmpdir(), 'mirror-route-'));
+try {
+  const output = join(temp, 'github-output');
+  function run(body, [event, ref, tag, paused]) {
+    writeFileSync(output, 'existing=value\n');
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', body], {
+      cwd: new URL('..', import.meta.url),
+      env: {
+        PATH: process.env.PATH, GITHUB_OUTPUT: output, GITHUB_REPOSITORY: owner,
+        GITHUB_EVENT_NAME: event, GITHUB_REF: ref, MIRROR_RELEASE_TAG: tag,
+        MIRROR_PAUSE_UPSTREAM: String(paused),
+      },
+      encoding: 'utf8',
+    });
+    assert.ifError(result.error);
+    assert.ok(Number.isInteger(result.status), result.signal ?? 'Bash did not exit normally');
+    return [result.status, readFileSync(output, 'utf8')];
+  }
+  for (const scenario of shellCases) {
+    const [status, outputText] = run(shipped, scenario);
+    const expected = scenario[4];
+    assert.equal(status === 0, expected !== null, JSON.stringify(scenario));
+    assert.equal(outputText, 'existing=value\n' + (expected === null ? '' : 'mode=' + expected + '\n'));
+  }
+  const bad = shellCases.find(scenario => scenario[4] === null);
+  assert.deepEqual(run(legacy, bad), [0, 'existing=value\nmode=\n']);
+  console.log('PASS: 8 Bash workflow cases; legacy masked-error negative control detected');
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
