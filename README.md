@@ -54,7 +54,7 @@ will render the source UI the same way.
   Mười ba ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
   lệnh cũ nuốt lỗi và ghi `mode=`. Không gọi GitHub hay deploy thật.
 - `node verification/download-budget.test.mjs`: 49 quyết định hữu hạn về
-  dung lượng và một lần hủy tải giả đang ghi. Chromium dùng thư mục tạm riêng,
+  dung lượng và 24 kịch bản giám sát vòng đời. Chromium dùng thư mục tạm riêng,
   kiểm tra kích thước mỗi 100 ms; vẫn có thể vượt ngưỡng giữa hai lần lấy mẫu.
   Giới hạn 64 MiB khi sao chép và thời hạn tải vẫn áp dụng độc lập.
 
@@ -91,3 +91,13 @@ checks 48 combinations of operator-reviewed, GitHub-reported and downloaded
 digests. Two broken workflow links are rejected. This models digest binding,
 not authorship or live asset availability. Obtain the SHA-256 from the
 reviewed local file, not only from the mutable Release metadata.
+
+Giới hạn tải Chromium / Chromium containment: `node verification/download-budget.test.mjs`
+checks 49 storage states and 24 lifecycle traces with real files and a
+synthetic transfer; three weakened wiring variants are rejected. The browser's
+private download directory is monitored from before navigation through
+shutdown; a sampled breach aborts the staged copy and closes the entire
+browser. The staged file is promoted only after a successful shutdown.
+This is sampled containment, not a hard filesystem quota: bytes can still
+exceed the threshold between samples. No live Icedrive traffic or actual
+browser scheduler is used by the verifier.
