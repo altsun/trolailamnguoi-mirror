@@ -17,7 +17,7 @@ Bản đầu tải từ Icedrive, 19.520.504 byte, SHA-256 `2781532590683c3501c7
 Luồng tải công khai: chạy `node verification/upstream.test.mjs` để kiểm tra
 480 tổ hợp URL đích, kiểu vận chuyển, tên tệp và kích thước theo bảng chân trị.
 Digest của nguồn Icedrive là dấu vân tay của tải thực tế, không phải chữ ký tác giả.
-CI của PR tải và kiểm tra gói thật nhưng không có quyền deploy.
+CI của PR chỉ chạy fixture cục bộ và không tải nguồn thật hay deploy. Job xuất bản riêng xác minh ZIP thật từ main hoặc sự kiện Release hợp lệ.
  
 English: weekly Actions follows the normal public Icedrive Download UI, without
 credentials. The frozen Playwright dependency and disposable sandboxed browser
@@ -40,3 +40,10 @@ to check the exact compatible install/launch pair and five rejected profile
 variants. This narrow profile check is not proof that the external site is
 available, that Chromium's sandbox has no defects, or that every browser
 will render the source UI the same way.
+
+
+PR check vs. live publishing: `node verification/workflow-mode.test.mjs`
+checks 210 combinations of event, ref, repository and prerequisite. PRs
+run deterministic fixture checks even when Icedrive is down. The separate
+live acquisition job still fails on an unavailable download, and deploy is
+not run; a green PR fixture check is not evidence that Pages is live.

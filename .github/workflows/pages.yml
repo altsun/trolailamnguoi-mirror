@@ -14,13 +14,12 @@ concurrency:
   group: mirror-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: false
 jobs:
-  validate:
-    if: github.event_name != 'release' || github.event.release.prerelease == false
-    # Playwright supports 22.04; keep Chromium's sandbox enabled.
+  verify:
+    name: Verify archive and routing (offline fixtures)
     runs-on: ubuntu-22.04
-    timeout-minutes: 10
+    timeout-minutes: 4
     outputs:
-      publish: ${{ steps.snapshot.outputs.publish }}
+      mode: ${{ steps.route.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,18 +30,36 @@ jobs:
           node verification/upstream.test.mjs
           node verification/release.test.mjs
           node verification/browser-profile.test.mjs
+          node verification/workflow-mode.test.mjs
+      - id: route
+        env:
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: echo "mode=$(node tools/workflow-mode.mjs)" >> "$GITHUB_OUTPUT"
+  snapshot:
+    name: Acquire and validate live snapshot
+    needs: verify
+    if: needs.verify.outputs.mode == 'upstream' || needs.verify.outputs.mode == 'release'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    outputs:
+      publish: ${{ steps.snapshot.outputs.publish }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || github.ref }}
+          persist-credentials: false
       - name: Install locked public-download client
-        if: github.event_name != 'release'
+        if: needs.verify.outputs.mode == 'upstream'
         working-directory: tools/upstream
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/playwright install --with-deps --no-shell chromium
       - name: Download directly from the official share UI
-        if: github.event_name != 'release'
+        if: needs.verify.outputs.mode == 'upstream'
         timeout-minutes: 3
         run: node tools/upstream/download.mjs /tmp/giainen.zip
       - name: Pick explicitly uploaded Release asset
-        if: github.event_name == 'release'
+        if: needs.verify.outputs.mode == 'release'
         run: |
           set -euo pipefail
           node tools/release-source.mjs "$GITHUB_EVENT_PATH" > /tmp/release-asset.json
@@ -65,16 +82,14 @@ jobs:
             fi
           fi
           python3 tools/build.py /tmp/giainen.zip dist "$digest"
-          if [ "$EVENT_NAME" != pull_request ]; then
-            echo publish=true >> "$GITHUB_OUTPUT"
-          fi
+          echo publish=true >> "$GITHUB_OUTPUT"
       - if: steps.snapshot.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: dist
   deploy:
-    if: github.event_name != 'pull_request' && needs.validate.outputs.publish == 'true'
-    needs: validate
+    if: needs.snapshot.outputs.publish == 'true'
+    needs: snapshot
     permissions:
       pages: write
       id-token: write
