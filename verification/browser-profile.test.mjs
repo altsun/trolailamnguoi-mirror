@@ -6,7 +6,7 @@ function matchesReviewedProfile(script, workflow) {
   const calls = [...script.matchAll(/chromium\.launch\(([^\n]*)\)/g)];
   const install = workflow.split('\n').filter(line => line.includes('.bin/playwright install'));
   return calls.length === 1 &&
-    calls[0][1] === "{ channel: 'chromium', headless: true, chromiumSandbox: true }" &&
+    calls[0][1] === "{ channel: 'chromium', headless: true, chromiumSandbox: true, downloadsPath: browserDownloads }" &&
     install.length === 1 &&
     install[0].trim() === './node_modules/.bin/playwright install --with-deps --no-shell chromium' &&
     !script.includes('--no-sandbox') && !workflow.includes('--no-sandbox');

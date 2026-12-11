@@ -1,13 +1,18 @@
 import { chromium } from 'playwright';
 import { createWriteStream } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, rename, rm } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { SHARE, FILE, checkedSize, assertDownload, assertShare } from './source.mjs';
 
+import { watchDownload } from './download-budget.mjs';
+
 const output = process.argv[2];
 if (!output) throw new Error('Supply a temporary ZIP destination');
 const partial = output + '.partial';
+const browserDownloads = await mkdtemp(join(tmpdir(), 'mirror-browser-'));
 let browser;
 let phase = 'launch';
 let responseStatus = null;
@@ -15,7 +20,7 @@ let jsErrors = 0;
 const sameOriginStatuses = new Set();
 let transportFailures = 0;
 try {
-  browser = await chromium.launch({ channel: 'chromium', headless: true, chromiumSandbox: true });
+  browser = await chromium.launch({ channel: 'chromium', headless: true, chromiumSandbox: true, downloadsPath: browserDownloads });
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
   // Numbers only: don't dump page text, download links or provider tokens.
@@ -48,8 +53,9 @@ try {
   assertShare(page.url());
   assertDownload(download.url(), download.suggestedFilename());
   phase = 'validate-and-copy';
+  const stream = await watchDownload(browserDownloads, download.createReadStream(), () => download.cancel());
   let bytes = 0;
-  await pipeline(await download.createReadStream(), new Transform({
+  await pipeline(stream, new Transform({
     transform(chunk, _, done) {
       try {
         bytes = checkedSize(bytes + chunk.length);
@@ -71,6 +77,6 @@ try {
   try {
     await browser?.close();
   } finally {
-    await rm(partial, { force: true });
+    await Promise.all([rm(partial, { force: true }), rm(browserDownloads, { recursive: true, force: true })]);
   }
 }

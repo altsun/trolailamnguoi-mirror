@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as td:
         digest = hashlib.sha256(archive.read_bytes()).hexdigest() if not corrupt else '0'*64
         completed = False
         try:
-            build(archive, out, digest)
+            build(archive, out, digest, 'a' * 40)
             completed = True
         except (ValueError, zipfile.BadZipFile):
             pass

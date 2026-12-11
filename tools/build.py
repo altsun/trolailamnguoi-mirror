@@ -26,7 +26,13 @@ SCRIPTS = frozenset({
     'c4db2414300b0344e8e91bee18be0f0d729762712ec3764b93d173188e749e40',
 })
 ORIGIN = 'https://trolailamnguoi.com/files/sao-luu-trolailamnguoi.html'
-PREFIX = re.compile(r'\A\s*<!doctype html>\s*<html(?:\s[^<>]*)?>\s*<head>\s*<meta charset="utf-8"\s*/?>', re.I)
+# Small, deliberately closed prefix grammar. Archive input cannot put the
+# injected policy in an attribute, comment, or a raw text element.
+PREFIX = re.compile(
+    r'\A[ \t\n]*<!doctype html>[ \t\n]*<html(?: lang="[a-zA-Z0-9-]{1,35}")?>'
+    r'[ \t\n]*<head>[ \t\n]*<meta charset="utf-8"[ \t\n]*/?>',
+    re.I | re.ASCII,
+)
 SAFE_SEGMENT = re.compile(r'[a-z0-9][a-z0-9._-]{0,179}', re.I | re.ASCII)
 CSP = (
     "default-src 'none'; script-src "
@@ -98,7 +104,9 @@ def prepare_html(raw, homepage):
         source = source[:body.end()] + note + source[body.end():]
     return source
 
-def build(archive, out, expected):
+def build(archive, out, expected, revision):
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('missing immutable build revision')
     if not re.fullmatch(r'[0-9a-f]{64}', expected):
         raise ValueError('missing trusted ZIP SHA-256')
     if not 0 < archive.stat().st_size <= MAX_ZIP or out.exists():
@@ -147,7 +155,7 @@ def build(archive, out, expected):
         if not (stage / 'index.html').is_file() or not (stage / 'style.css').is_file() or not (stage / 'posts').is_dir():
             raise ValueError('incomplete archive')
         (stage / '.nojekyll').touch()
-        (stage / 'mirror-status.json').write_text(json.dumps({'sha256': digest, 'html_files': count, 'source': ORIGIN}) + '\n')
+        (stage / 'mirror-status.json').write_text(json.dumps({'sha256': digest, 'build_revision': revision, 'html_files': count, 'source': ORIGIN}) + '\n')
         stage.rename(out)
     return count
 
@@ -156,5 +164,6 @@ if __name__ == '__main__':
     parser.add_argument('archive', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('sha256')
+    parser.add_argument('revision')
     args = parser.parse_args()
-    print(f'Validated and staged {build(args.archive, args.out, args.sha256)} HTML files')
+    print(f'Validated and staged {build(args.archive, args.out, args.sha256, args.revision)} HTML files')

@@ -1,22 +1,30 @@
 import { pathToFileURL } from 'node:url';
 
-export function mode({event, ref, repository, prerelease}) {
-  if (repository !== 'altsun/trolailamnguoi-mirror') return 'verify-only';
-  if (event === 'release' && prerelease === false && /^refs\/tags\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(ref)) {
+const REPO = 'altsun/trolailamnguoi-mirror';
+export const validReleaseTag = tag => typeof tag === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(tag);
+export const validRevision = sha => typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha);
+
+export function mode({event, ref, repository, tag = '', paused = false}) {
+  if (repository !== REPO || ref !== 'refs/heads/main') return 'verify-only';
+  if (event === 'workflow_dispatch' && tag !== '') {
+    if (!validReleaseTag(tag)) throw new Error('Invalid snapshot Release tag');
     return 'release';
   }
-  if (ref === 'refs/heads/main' && ['push', 'schedule', 'workflow_dispatch'].includes(event)) {
-    return 'upstream';
-  }
-  return 'verify-only';
+  return !paused && ['push', 'schedule', 'workflow_dispatch'].includes(event) ? 'upstream' : 'verify-only';
+}
+
+export function alreadyCurrent(marker, digest, revision) {
+  return typeof digest === 'string' && /^[0-9a-f]{64}$/.test(digest) && validRevision(revision) &&
+    marker?.sha256 === digest && marker?.build_revision === revision;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const {GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY, RELEASE_PRERELEASE} = process.env;
+  const {GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY, MIRROR_RELEASE_TAG, MIRROR_PAUSE_UPSTREAM} = process.env;
   console.log(mode({
     event: GITHUB_EVENT_NAME,
     ref: GITHUB_REF,
     repository: GITHUB_REPOSITORY,
-    prerelease: RELEASE_PRERELEASE === 'false' ? false : RELEASE_PRERELEASE,
+    tag: MIRROR_RELEASE_TAG,
+    paused: MIRROR_PAUSE_UPSTREAM === 'true',
   }));
 }
