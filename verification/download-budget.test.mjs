@@ -21,12 +21,12 @@ try {
   let cancels = 0;
   assert.equal(await watchDownload(dir, Promise.resolve('complete'), () => { cancels++; }), 'complete');
   assert.equal(cancels, 0);
+  await truncate(temp, LIMIT + 1);
   const pending = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('watchdog did not cancel')), 1000);
   });
-  const watched = watchDownload(dir, pending, () => { cancels++; }, 5);
-  await truncate(temp, LIMIT + 1);
-  await assert.rejects(watched, /storage budget/);
+  const rejected = assert.rejects(watchDownload(dir, pending, () => { cancels++; }, 5), /storage budget/);
+  await rejected;
   assert.equal(cancels, 1);
 } finally {
   clearTimeout(timer);
