@@ -4,7 +4,7 @@ Bản sao không chính thức, lấy từ [gói HTML do TroLaiLamNguoi.com phá
 
 - **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/) sau khi có bản triển khai đầu tiên.
 - **Cập nhật:** workflow mở trang Icedrive công khai gắn trên trang nguồn, chọn đúng `giainen.zip` và tải bằng nút Download, không dùng tài khoản hay URL tải phiên tạm. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; bản giống bản đang chạy được bỏ qua. Khi giao diện nguồn đổi, workflow dừng, không ghi đè bản đã chạy.
-- **Dự phòng:** nếu nguồn đang lỗi, publish đúng `giainen.zip` đã xác minh thành tài sản GitHub Release để kích hoạt một lần build thay thế. Không commit ZIP vào Git.
+- **Dự phòng:** workflow dùng đúng release vừa đăng, không đọc Latest. Nếu nguồn đang lỗi, publish đúng `giainen.zip` đã xác minh thành tài sản GitHub Release để kích hoạt một lần build thay thế. Không commit ZIP vào Git.
 - **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, publish lại ZIP đã xác minh trước đó như một Release mới; tạm dừng lịch nếu muốn giữ bản cũ.
 - **Giới hạn:** trang nguồn khuyến nghị PC/laptop. Audio và media nhúng phụ thuộc dịch vụ gốc; script theo dõi của X bị CSP chặn. Không nhân bản audio hay video về repo.
  
@@ -23,3 +23,9 @@ English: weekly Actions follows the normal public Icedrive Download UI, without
 credentials. The frozen Playwright dependency and disposable sandboxed browser
 are used only for acquisition; the checked archive is never executed by CI.
 A manually uploaded Release ZIP is the fallback and its GitHub digest is checked.
+
+Sandbox / Release routing: CI uses the supported Ubuntu 22.04 runner for
+Chromium with sandboxing still enabled. No host security settings are changed.
+`node verification/release.test.mjs` checks two distinct release events,
+including a non-latest rollback, and rejects 13 malformed or mismatched
+events/assets; it does not call GitHub or publish a release.

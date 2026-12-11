@@ -15,7 +15,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'release' || github.event.release.prerelease == false
+    # Playwright supports 22.04; keep Chromium's sandbox enabled.
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs:
       publish: ${{ steps.snapshot.outputs.publish }}
@@ -27,6 +29,7 @@ jobs:
       - run: |
           python3 verification/check.py
           node verification/upstream.test.mjs
+          node verification/release.test.mjs
       - name: Install locked public-download client
         if: github.event_name != 'release'
         working-directory: tools/upstream
@@ -41,15 +44,11 @@ jobs:
         if: github.event_name == 'release'
         run: |
           set -euo pipefail
-          url='https://api.github.com/repos/altsun/trolailamnguoi-mirror/releases/latest'
-          curl -fsS --proto '=https' --max-time 20 --max-filesize 1048576 "$url" -o /tmp/release.json
-          asset=$(jq -ce '[.assets[] | select(.name == "giainen.zip")] | if length == 1 then .[0] else error("expected one giainen.zip") end' /tmp/release.json)
-          download=$(jq -r .browser_download_url <<<"$asset")
-          digest=$(jq -r .digest <<<"$asset")
-          [[ "$download" =~ ^https://github\.com/altsun/trolailamnguoi-mirror/releases/download/[a-zA-Z0-9._-]+/giainen\.zip$ ]]
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          node tools/release-source.mjs "$GITHUB_EVENT_PATH" > /tmp/release-asset.json
+          download=$(jq -r .url /tmp/release-asset.json)
+          digest=$(jq -r .sha256 /tmp/release-asset.json)
           curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 4 --max-time 90 --max-filesize 67108864 "$download" -o /tmp/giainen.zip
-          echo "${digest#sha256:}  /tmp/giainen.zip" | sha256sum -c -
+          echo "$digest  /tmp/giainen.zip" | sha256sum -c -
       - name: Validate and build snapshot
         id: snapshot
         env:

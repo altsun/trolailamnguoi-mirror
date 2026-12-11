@@ -103,8 +103,11 @@ def build(archive, out, expected):
         raise ValueError('missing trusted ZIP SHA-256')
     if not 0 < archive.stat().st_size <= MAX_ZIP or out.exists():
         raise ValueError('oversized ZIP or destination already exists')
+    sha = hashlib.sha256()
     with archive.open('rb') as data:
-        digest = hashlib.file_digest(data, 'sha256').hexdigest()
+        for block in iter(lambda: data.read(1 << 20), b''):
+            sha.update(block)
+    digest = sha.hexdigest()
     if digest != expected:
         raise ValueError('ZIP SHA-256 mismatch')
     out.parent.mkdir(parents=True, exist_ok=True)
