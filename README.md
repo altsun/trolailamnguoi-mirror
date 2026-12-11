@@ -5,7 +5,7 @@ Bản sao không chính thức, lấy từ [gói HTML do TroLaiLamNguoi.com phá
 - **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/) sau khi có bản triển khai đầu tiên.
 - **Cập nhật:** workflow mở trang Icedrive công khai gắn trên trang nguồn, chọn đúng `giainen.zip` và tải bằng nút Download, không dùng tài khoản hay URL tải phiên tạm. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; chỉ bỏ qua nếu cả ZIP và commit dựng site trùng bản đang chạy. Khi giao diện nguồn đổi, workflow dừng, không ghi đè bản đã chạy.
 - **Dự phòng:** Sau khi workflow lên `main`, đính `giainen.zip` đã xác minh vào một GitHub Release không phải prerelease. Vào Actions → Publish verified mirror → Run workflow trên `main`, nhập đúng tag vào `release_tag`. Dùng tag dài 1–100 ký tự, bắt đầu bằng chữ hoặc số ASCII, phần còn lại chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối. Ví dụ: `snapshot-2026-12-11` hoặc `rollback-2026-12-11`; không dùng dấu `/`. Chỉ publish Release không tự triển khai. Workflow không đọc Latest, không mở quyền deploy cho tag và không commit ZIP vào Git.
-- **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới từ push, lịch và chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy.
+- **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới từ push, lịch và chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy. Không dùng **Re-run jobs** để xuất bản lại: lần chạy lại không được lấy bản mới hoặc deploy. Hãy tạo lần chạy mới trên `main` để áp dụng trạng thái tạm dừng và mã hiện tại.
 - **Giới hạn:** trang nguồn khuyến nghị PC/laptop. Audio và media nhúng phụ thuộc dịch vụ gốc; script theo dõi của X bị CSP chặn. Không nhân bản audio hay video về repo.
  
 ## Verification / Kiểm chứng
@@ -64,3 +64,13 @@ main-only publication and freshness, not actual availability of either
 remote source. The download watchdog is best effort between polls; the
 copy/build limits remain fail-closed. Pull requests run offline fixtures;
 a successful CI run does not mean the mirror is live.
+
+
+Publication safety / An toàn xuất bản: `node verification/publication.test.mjs`
+checks 468 decision states using the actual concurrency and job conditions
+and independent truth tables; three weakened variants must fail. It checks
+that an Actions rerun cannot acquire or publish even with retained successful
+job outputs, and that a fresh paused upstream run cannot take the publication
+queue slot. Starting a new tagged dispatch on `main` remains supported.
+This bounded model does not run the hosted Actions scheduler. Pause and let
+already queued/running production work drain before starting a rollback.

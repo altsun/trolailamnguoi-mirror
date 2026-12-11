@@ -14,7 +14,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mirror-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  # Only a fresh main run that could publish may occupy the production slot.
+  group: >-
+    ${{ github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
+       (vars.MIRROR_PAUSE_UPSTREAM != 'true' &&
+        (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
+      && 'mirror-production' || format('mirror-verify-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   verify:
@@ -37,6 +43,7 @@ jobs:
           node verification/release.test.mjs
           node verification/browser-profile.test.mjs
           node verification/workflow-mode.test.mjs
+          node verification/publication.test.mjs
       - id: route
         env:
           MIRROR_RELEASE_TAG: ${{ inputs.release_tag }}
@@ -48,7 +55,8 @@ jobs:
   snapshot:
     name: Acquire and validate live snapshot
     needs: verify
-    if: needs.verify.outputs.mode == 'upstream' || needs.verify.outputs.mode == 'release'
+    # A failed-job rerun can reuse outputs produced before the pause.
+    if: github.run_attempt == 1 && (needs.verify.outputs.mode == 'upstream' || needs.verify.outputs.mode == 'release')
     runs-on: ubuntu-22.04
     timeout-minutes: 8
     outputs:
@@ -109,7 +117,7 @@ jobs:
         with:
           path: dist
   deploy:
-    if: needs.snapshot.outputs.publish == 'true'
+    if: github.run_attempt == 1 && needs.snapshot.outputs.publish == 'true'
     needs: snapshot
     permissions:
       pages: write

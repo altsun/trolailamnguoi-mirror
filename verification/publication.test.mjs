@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+const main = 'refs/heads/main';
+
+// Only evaluate this repo's own expressions. The modeled GitHub context is
+// restricted to strings and comparisons used by the three tested conditions.
+function policy(config) {
+  const group = config.match(/^  group: >-\n    \$\{\{([\s\S]*?)\}\}/m)?.[1];
+  const jobCondition = name => config.split('\n  ' + name + ':\n')[1]?.match(/^    if: (.*)$/m)?.[1];
+  assert.ok(group);
+  return [group, jobCondition('snapshot'), jobCondition('deploy')].map(expression => {
+    assert.ok(expression);
+    return Function('github', 'inputs', 'vars', 'needs', 'format', 'return (' + expression + ')');
+  });
+}
+
+function check(config) {
+  const [group, snapshot, deploy] = policy(config);
+  const format = (template, id) => template.replace('{0}', id);
+  let states = 0;
+  for (const run_attempt of ['1', '2', '3']) {
+    for (const event_name of ['push', 'schedule', 'workflow_dispatch', 'pull_request', 'release', 'unknown']) {
+      for (const ref of [main, 'refs/heads/feature', 'refs/tags/snapshot', 'refs/pull/1/merge']) {
+        for (const pause of ['true', 'false', '']) for (const tag of ['', 'snapshot-2026-12-11']) {
+          const github = {run_attempt, event_name, ref, run_id: '411'};
+          const actual = group(github, {release_tag: tag}, {MIRROR_PAUSE_UPSTREAM: pause}, {}, format);
+          const expectProduction = run_attempt === '1' && ref === main && (
+            event_name === 'workflow_dispatch' && tag !== '' ||
+            pause !== 'true' && ['push', 'schedule', 'workflow_dispatch'].includes(event_name)
+          );
+          assert.equal(actual, expectProduction ? 'mirror-production' : 'mirror-verify-411');
+          states++;
+        }
+      }
+    }
+    // Include retained outputs from a prior successful job, including publish=true.
+    for (const mode of ['', 'verify-only', 'upstream', 'release']) for (const publish of ['', 'false', 'true']) {
+      const needs = {verify: {outputs: {mode}}, snapshot: {outputs: {publish}}};
+      assert.equal(snapshot({run_attempt}, {}, {}, needs, format), run_attempt === '1' && ['upstream','release'].includes(mode));
+      assert.equal(deploy({run_attempt}, {}, {}, needs, format), run_attempt === '1' && publish === 'true');
+      states++;
+    }
+  }
+  return states;
+}
+
+const mutants = [
+  workflow.replace("    if: github.run_attempt == 1 && (needs.verify", "    if: (needs.verify"),
+  workflow.replace("    if: github.run_attempt == 1 && needs.snapshot", "    if: needs.snapshot"),
+  workflow.replace("vars.MIRROR_PAUSE_UPSTREAM != 'true'", "vars.MIRROR_PAUSE_UPSTREAM != 'disabled'"),
+];
+const states = check(workflow);
+for (const mutant of mutants) assert.throws(() => check(mutant), {name: 'AssertionError'});
+console.log(`PASS: ${states} publication states; ${mutants.length} weakened policies rejected`);

@@ -45,10 +45,10 @@ function validWiring(workflow) {
     fixtures.includes('node tools/workflow-mode.mjs') &&
     !/curl |npm ci|upstream\/download\.mjs|pages: write|id-token: write/.test(fixtures) &&
     !/^  release:/m.test(workflow) && fixtures.includes('release_tag:') &&
-    snapshot.includes("if: needs.verify.outputs.mode == 'upstream' || needs.verify.outputs.mode == 'release'") &&
+    snapshot.includes("if: github.run_attempt == 1 && (needs.verify.outputs.mode == 'upstream' || needs.verify.outputs.mode == 'release')") &&
     snapshot.includes('alreadyCurrent(marker, MIRROR_SHA256, GITHUB_SHA)') &&
     snapshot.includes('dist "$digest" "$GITHUB_SHA"') &&
-    workflow.includes("if: needs.snapshot.outputs.publish == 'true'");
+    workflow.includes("if: github.run_attempt == 1 && needs.snapshot.outputs.publish == 'true'");
 }
 assert.ok(validWiring(config));
 const mutants = [
