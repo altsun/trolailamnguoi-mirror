@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { isUpstreamPaused, mode as route } from '../tools/workflow-mode.mjs';
+
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 const main = 'refs/heads/main';
+const repo = 'altsun/trolailamnguoi-mirror';
+const trueCases = [''];
+for (const letter of 'true') {
+  const next = trueCases.flatMap(prefix => [prefix + letter, prefix + letter.toUpperCase()]);
+  trueCases.splice(0, trueCases.length, ...next);
+}
+const truth = new Set(trueCases);
 
 // Only evaluate this repo's own expressions. The modeled GitHub context is
 // restricted to strings and comparisons used by the three tested conditions.
@@ -16,21 +25,23 @@ function policy(config) {
   });
 }
 
-function check(config) {
+function check(config, pauseParser = isUpstreamPaused) {
   const [group, snapshot, deploy] = policy(config);
   const format = (template, id) => template.replace('{0}', id);
   let states = 0;
   for (const run_attempt of ['1', '2', '3']) {
     for (const event_name of ['push', 'schedule', 'workflow_dispatch', 'pull_request', 'release', 'unknown']) {
       for (const ref of [main, 'refs/heads/feature', 'refs/tags/snapshot', 'refs/pull/1/merge']) {
-        for (const pause of ['true', 'false', '']) for (const tag of ['', 'snapshot-2026-12-11']) {
+        for (const pause of [...truth, 'false', '', ' true', 'true ']) for (const tag of ['', 'snapshot-2026-12-11']) {
           const github = {run_attempt, event_name, ref, run_id: '411'};
-          const actual = group(github, {release_tag: tag}, {MIRROR_PAUSE_UPSTREAM: pause}, {}, format);
+          const actual = group(github, {release_tag: tag}, {MIRROR_PAUSE_UPSTREAM: pause.toLowerCase()}, {}, format);
           const expectProduction = run_attempt === '1' && ref === main && (
             event_name === 'workflow_dispatch' && tag !== '' ||
-            pause !== 'true' && ['push', 'schedule', 'workflow_dispatch'].includes(event_name)
+            !truth.has(pause) && ['push', 'schedule', 'workflow_dispatch'].includes(event_name)
           );
           assert.equal(actual, expectProduction ? 'mirror-production' : 'mirror-verify-411');
+          const routeMode = route({event: event_name, ref, repository: repo, tag, paused: pauseParser(pause)});
+          if (run_attempt === '1') assert.equal(routeMode !== 'verify-only', expectProduction);
           states++;
         }
       }
@@ -53,4 +64,5 @@ const mutants = [
 ];
 const states = check(workflow);
 for (const mutant of mutants) assert.throws(() => check(mutant), {name: 'AssertionError'});
-console.log(`PASS: ${states} publication states; ${mutants.length} weakened policies rejected`);
+assert.throws(() => check(workflow, v => v === 'true'), {name: 'AssertionError'});
+console.log(`PASS: ${states} publication states; ${mutants.length + 1} weakened policies rejected`);

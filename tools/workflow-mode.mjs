@@ -2,6 +2,8 @@ import { pathToFileURL } from 'node:url';
 
 const REPO = 'altsun/trolailamnguoi-mirror';
 export const validReleaseTag = tag => typeof tag === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(tag);
+// GitHub Actions expression string comparisons ignore case.
+export const isUpstreamPaused = value => typeof value === 'string' && value.toLowerCase() === 'true';
 export const validRevision = sha => typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha);
 
 export function mode({event, ref, repository, tag = '', paused = false}) {
@@ -25,6 +27,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ref: GITHUB_REF,
     repository: GITHUB_REPOSITORY,
     tag: MIRROR_RELEASE_TAG,
-    paused: MIRROR_PAUSE_UPSTREAM === 'true',
+    paused: isUpstreamPaused(MIRROR_PAUSE_UPSTREAM),
   }));
 }

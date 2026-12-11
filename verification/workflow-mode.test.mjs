@@ -72,6 +72,8 @@ const shellCases = [
   ['workflow_dispatch', main, 'snapshot/2026', false, null],
   ['workflow_dispatch', main, 'a'.repeat(101), false, null],
   ['schedule', main, '', true, 'verify-only'],
+  ['schedule', main, '', 'TRUE', 'verify-only'],
+  ['workflow_dispatch', main, 'rollback-2026-12-11', 'TrUe', 'release'],
   ['pull_request', 'refs/pull/1/merge', '', false, 'verify-only'],
   ['workflow_dispatch', 'refs/tags/snapshot-v1', 'snapshot-v1', false, 'verify-only'],
 ];
@@ -101,7 +103,7 @@ try {
   }
   const bad = shellCases.find(scenario => scenario[4] === null);
   assert.deepEqual(run(legacy, bad), [0, 'existing=value\nmode=\n']);
-  console.log('PASS: 8 Bash workflow cases; legacy masked-error negative control detected');
+  console.log('PASS: 10 Bash workflow cases; legacy masked-error negative control detected');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

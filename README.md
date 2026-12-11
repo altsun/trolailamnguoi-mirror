@@ -51,7 +51,7 @@ will render the source UI the same way.
 - `node verification/workflow-mode.test.mjs`: 420 trạng thái định tuyến,
   18 trạng thái so khớp bản đã deploy, 4 đối chứng sai. Cả hai job checkout
   và xác nhận cùng SHA bất biến. Lịch chỉ bỏ qua khi digest và SHA cùng khớp.
-  Tám ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
+  Mười ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
   lệnh cũ nuốt lỗi và ghi `mode=`. Không gọi GitHub hay deploy thật.
 - `node verification/download-budget.test.mjs`: 49 quyết định hữu hạn về
   dung lượng và một lần hủy tải giả đang ghi. Chromium dùng thư mục tạm riêng,
@@ -67,10 +67,11 @@ a successful CI run does not mean the mirror is live.
 
 
 Publication safety / An toàn xuất bản: `node verification/publication.test.mjs`
-checks 468 decision states using the actual concurrency and job conditions
-and independent truth tables; three weakened variants must fail. It checks
+checks 2916 decision states using the actual concurrency and job conditions
+and independent truth tables; four weakened variants must fail. It checks
 that an Actions rerun cannot acquire or publish even with retained successful
 job outputs, and that a fresh paused upstream run cannot take the publication
-queue slot. Starting a new tagged dispatch on `main` remains supported.
+queue slot. All 16 ASCII case variants of `true` must agree across both
+queue admission and the JavaScript router; no whitespace normalization. Starting a new tagged dispatch on `main` remains supported.
 This bounded model does not run the hosted Actions scheduler. Pause and let
 already queued/running production work drain before starting a rollback.
