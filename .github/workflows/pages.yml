@@ -22,6 +22,7 @@ concurrency:
         (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
       && 'mirror-production' || format('mirror-verify-{0}', github.run_id) }}
   cancel-in-progress: false
+  queue: max
 jobs:
   verify:
     name: Verify archive and routing (offline fixtures)

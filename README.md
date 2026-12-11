@@ -75,3 +75,13 @@ queue slot. All 16 ASCII case variants of `true` must agree across both
 queue admission and the JavaScript router; no whitespace normalization. Starting a new tagged dispatch on `main` remains supported.
 This bounded model does not run the hosted Actions scheduler. Pause and let
 already queued/running production work drain before starting a rollback.
+
+Hàng đợi xuất bản giữ các lượt đã chờ, thay vì để yêu cầu đến sau
+(thí dụ tag sai) hủy lượt rollback đang chờ. Khi hàng đợi đầy, yêu cầu
+đến sau bị hủy. Chỉ một lượt xuất bản chạy tại một thời điểm.
+
+The queue uses GitHub Actions' [documented max policy](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#example-queueing-multiple-pending-runs).
+The publication verifier models all 10,100 combinations of queue size, rollback
+position, and next arrival class, rejecting the default replacement behavior
+as a negative control. This models admission of already pending runs,
+not dispatch order, cancellation by an operator, or a live deployment.

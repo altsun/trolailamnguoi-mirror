@@ -66,3 +66,31 @@ const states = check(workflow);
 for (const mutant of mutants) assert.throws(() => check(mutant), {name: 'AssertionError'});
 assert.throws(() => check(workflow, v => v === 'true'), {name: 'AssertionError'});
 console.log(`PASS: ${states} publication states; ${mutants.length + 1} weakened policies rejected`);
+
+// GitHub documents two admission policies: single replaces the pending run;
+// max keeps up to 100 pending and rejects new arrivals when full.
+function admit(pending, incoming, style) {
+  if (style === 'single') return [incoming];
+  assert.equal(style, 'max');
+  return pending.length < 100 ? [...pending, incoming] : pending;
+}
+function verifyQueue(config) {
+  const concurrency = config.split('\nconcurrency:\n')[1]?.split('\njobs:\n')[0] ?? '';
+  assert.match(concurrency, /^  cancel-in-progress: false$/m);
+  const style = concurrency.match(/^  queue: (\w+)$/m)?.[1] ?? 'single';
+  let cases = 0;
+  for (let size = 1; size <= 100; size++) for (let position = 0; position < size; position++) {
+    const waiting = Array.from({length: size}, (_, i) => i === position ? 'rollback' : i);
+    for (const arrival of ['malformed-tag', 'another-valid-request']) {
+      const admitted = admit(waiting, arrival, style);
+      assert.deepEqual(admitted.slice(0, size), waiting);
+      assert.equal(admitted.length, Math.min(100, size + 1));
+      assert.equal(admitted.includes(arrival), size < 100);
+      cases++;
+    }
+  }
+  return cases;
+}
+const queueCases = verifyQueue(workflow);
+assert.throws(() => verifyQueue(workflow.replace('  queue: max\n', '')), {name: 'AssertionError'});
+console.log(`PASS: ${queueCases} queue states; default replacement policy rejected`);
