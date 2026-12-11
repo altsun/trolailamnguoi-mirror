@@ -29,3 +29,14 @@ Chromium with sandboxing still enabled. No host security settings are changed.
 `node verification/release.test.mjs` checks two distinct release events,
 including a non-latest rollback, and rejects 13 malformed or mismatched
 events/assets; it does not call GitHub or publish a release.
+
+On missing-file errors, the public downloader uses Playwright's documented
+full Chromium headless channel (not the separate headless-shell build) and
+waits up to 45 seconds for the exact filename. If the public page still does
+not expose the item, CI fails with its phase and redacted status counters;
+the previous deployment is left unchanged. No alternate identities or
+anti-bot workarounds are used. Run `node verification/browser-profile.test.mjs`
+to check the exact compatible install/launch pair and five rejected profile
+variants. This narrow profile check is not proof that the external site is
+available, that Chromium's sandbox has no defects, or that every browser
+will render the source UI the same way.
