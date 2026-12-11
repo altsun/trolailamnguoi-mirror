@@ -8,7 +8,7 @@ import { alreadyCurrent, mode } from '../tools/workflow-mode.mjs';
 const owner = 'altsun/trolailamnguoi-mirror';
 const main = 'refs/heads/main';
 const refs = [main, 'refs/heads/feature', 'refs/pull/1/merge', 'refs/tags/snapshot-v1', 'refs/tags/../invalid'];
-const table = {push:'upstream', schedule:'upstream', workflow_dispatch:'upstream'};
+const table = {schedule:'upstream', workflow_dispatch:'upstream'};
 const events = ['pull_request', 'pull_request_target', 'push', 'schedule', 'workflow_dispatch', 'release', 'unknown'];
 let count = 0;
 for (const ref of refs) for (const event of events) for (const repository of [owner, 'fork/mirror'])
@@ -78,6 +78,7 @@ const shellCases = [
   ['schedule', main, '', 'TRUE', 'verify-only'],
   ['workflow_dispatch', main, 'rollback-2026-12-11', 'TrUe', 'release'],
   ['pull_request', 'refs/pull/1/merge', '', false, 'verify-only'],
+  ['push', main, '', false, 'verify-only'],
   ['workflow_dispatch', 'refs/tags/snapshot-v1', 'snapshot-v1', false, 'verify-only'],
 ];
 const temp = mkdtempSync(join(tmpdir(), 'mirror-route-'));
@@ -106,7 +107,7 @@ try {
   }
   const bad = shellCases.find(scenario => scenario[4] === null);
   assert.deepEqual(run(legacy, bad), [0, 'existing=value\nmode=\n']);
-  console.log('PASS: 13 Bash workflow cases; legacy masked-error negative control detected');
+  console.log('PASS: 14 Bash workflow cases; legacy masked-error negative control detected');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

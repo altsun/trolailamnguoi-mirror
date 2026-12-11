@@ -2,10 +2,10 @@
 
 Bản sao không chính thức, lấy từ [gói HTML do TroLaiLamNguoi.com phát hành](https://trolailamnguoi.com/files/sao-luu-trolailamnguoi.html). Trang nguồn cho phép đưa gói sao lưu lên web cá nhân. Bản quyền nội dung thuộc các tác giả gốc; repo không cấp phép lại cho nội dung nguồn.
 
-- **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/) sau khi có bản triển khai đầu tiên.
+- **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/).
 - **Cập nhật:** workflow mở trang Icedrive công khai gắn trên trang nguồn, chọn đúng `giainen.zip` và tải bằng nút Download, không dùng tài khoản hay URL tải phiên tạm. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; chỉ bỏ qua nếu cả ZIP và commit dựng site trùng bản đang chạy. Khi giao diện nguồn đổi, workflow dừng, không ghi đè bản đã chạy.
 - **Dự phòng:** Sau khi workflow lên `main`, đính `giainen.zip` đã xác minh vào một GitHub Release không phải prerelease. Vào Actions → Publish verified mirror → Run workflow trên `main`, nhập đúng tag vào `release_tag` và SHA-256 của **tệp ZIP đã kiểm tra độc lập** vào `release_sha256` (64 ký tự hex viết thường). Nếu ZIP trên Release bị thay sau khi chọn, workflow từ chối thay vì đăng tệp khác. Dùng tag dài 1–100 ký tự, bắt đầu bằng chữ hoặc số ASCII, phần còn lại chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối. Ví dụ: `snapshot-2026-12-11` hoặc `rollback-2026-12-11`; không dùng dấu `/`. Chỉ publish Release không tự triển khai. Workflow không đọc Latest, không mở quyền deploy cho tag và không commit ZIP vào Git.
-- **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới từ push, lịch và chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy. Không dùng **Re-run jobs** để xuất bản lại: lần chạy lại không được lấy bản mới hoặc deploy. Hãy tạo lần chạy mới trên `main` để áp dụng trạng thái tạm dừng và mã hiện tại.
+- **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới theo lịch hoặc chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy. Không dùng **Re-run jobs** để xuất bản lại: lần chạy lại không được lấy bản mới hoặc deploy. Hãy tạo lần chạy mới trên `main` để áp dụng trạng thái tạm dừng và mã hiện tại.
 - **Giới hạn:** trang nguồn khuyến nghị PC/laptop. Audio và media nhúng phụ thuộc dịch vụ gốc; script theo dõi của X bị CSP chặn. Không nhân bản audio hay video về repo.
  
 ## Verification / Kiểm chứng
@@ -17,7 +17,7 @@ Bản đầu tải từ Icedrive, 19.520.504 byte, SHA-256 `2781532590683c3501c7
 Luồng tải công khai: chạy `node verification/upstream.test.mjs` để kiểm tra
 480 tổ hợp URL đích, kiểu vận chuyển, tên tệp và kích thước theo bảng chân trị.
 Digest của nguồn Icedrive là dấu vân tay của tải thực tế, không phải chữ ký tác giả.
-CI của PR chỉ chạy fixture cục bộ và không tải nguồn thật hay deploy. Job xuất bản riêng xác minh ZIP thật từ main theo lịch hoặc chỉ định đúng tag.
+Workflow **CI** chỉ chạy fixture ngoại tuyến cho PR và push lên `main`. Workflow **Publish verified mirror** giữ lịch thứ Hai và chạy tay trên `main`; lỗi tải Icedrive chỉ làm đỏ lượt xuất bản đó và giữ nguyên bản đang chạy.
  
 English: weekly Actions follows the normal public Icedrive Download UI, without
 credentials. The frozen Playwright dependency and disposable sandboxed browser
@@ -33,7 +33,7 @@ events/assets; it does not call GitHub or publish a release.
 On missing-file errors, the public downloader uses Playwright's documented
 full Chromium headless channel (not the separate headless-shell build) and
 waits up to 45 seconds for the exact filename. If the public page still does
-not expose the item, CI fails with its phase and redacted status counters;
+not expose the item, the publication run fails with its phase and redacted status counters;
 the previous deployment is left unchanged. No alternate identities or
 anti-bot workarounds are used. Run `node verification/browser-profile.test.mjs`
 to check the exact compatible install/launch pair and five rejected profile
@@ -51,7 +51,7 @@ will render the source UI the same way.
 - `node verification/workflow-mode.test.mjs`: 420 trạng thái định tuyến,
   18 trạng thái so khớp bản đã deploy, 4 đối chứng sai. Cả hai job checkout
   và xác nhận cùng SHA bất biến. Lịch chỉ bỏ qua khi digest và SHA cùng khớp.
-  Mười ba ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
+  Mười bốn ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
   lệnh cũ nuốt lỗi và ghi `mode=`. Không gọi GitHub hay deploy thật.
 - `node verification/download-budget.test.mjs`: 49 quyết định hữu hạn về
   dung lượng và 24 kịch bản giám sát vòng đời. Chromium dùng thư mục tạm riêng,
@@ -62,7 +62,7 @@ The CSP proof is bounded to a deliberately closed prefix grammar and does
 not implement a browser parser. The workflow checks exact SHA wiring,
 main-only publication and freshness, not actual availability of either
 remote source. The download watchdog is best effort between polls; the
-copy/build limits remain fail-closed. Pull requests run offline fixtures;
+copy/build limits remain fail-closed. Pull requests and pushes to main run offline fixtures;
 a successful CI run does not mean the mirror is live.
 
 
@@ -111,3 +111,12 @@ not Chromium timing or growth between samples.
 Cùng lệnh trên kiểm tra đủ 8 thứ tự/kết quả trong mô hình hữu hạn và bắt được
 2 đối chứng bỏ bước chờ lượt quét. Chỉ chấp nhận ZIP khi cả hai hoàn tất
 thành công. Mô hình dùng I/O giả, không chứng minh giới hạn cứng của Chromium.
+
+CI vs publication / Tách CI và xuất bản:
+`node verification/workflow-split.test.mjs` checks the trigger and permission
+wiring and 160 routing states. Seven negative controls cover reintroducing
+PR/push publication, dropping main CI, widening permissions, changing
+the schedule, adding network acquisition to fixtures, and a push route
+that reaches upstream. The model reads the shipped workflows and runs the real
+router offline; it does not simulate GitHub's scheduler or Icedrive availability.
+CI xanh chỉ xác nhận fixture, không xác nhận Icedrive hoạt động.
