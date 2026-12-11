@@ -9,6 +9,10 @@ on:
         description: Optional exact stable Release tag containing giainen.zip
         type: string
         required: false
+      release_sha256:
+        description: Required with release_tag; SHA-256 of the reviewed ZIP (64 lowercase hex characters)
+        type: string
+        required: false
   schedule:
     - cron: '23 3 * * 1' # Monday 10:23 Asia/Ho_Chi_Minh
 permissions:
@@ -48,6 +52,7 @@ jobs:
       - id: route
         env:
           MIRROR_RELEASE_TAG: ${{ inputs.release_tag }}
+          MIRROR_RELEASE_SHA256: ${{ inputs.release_sha256 }}
           MIRROR_PAUSE_UPSTREAM: ${{ vars.MIRROR_PAUSE_UPSTREAM }}
         shell: bash
         run: |
@@ -81,12 +86,13 @@ jobs:
       - name: Pick explicitly uploaded Release asset
         env:
           MIRROR_RELEASE_TAG: ${{ inputs.release_tag }}
+          MIRROR_RELEASE_SHA256: ${{ inputs.release_sha256 }}
           GH_TOKEN: ${{ github.token }}
         if: needs.verify.outputs.mode == 'release'
         run: |
           set -euo pipefail
           gh api --method GET "repos/altsun/trolailamnguoi-mirror/releases/tags/${MIRROR_RELEASE_TAG}" > /tmp/release.json
-          node tools/release-source.mjs /tmp/release.json "$MIRROR_RELEASE_TAG" > /tmp/release-asset.json
+          node tools/release-source.mjs /tmp/release.json "$MIRROR_RELEASE_TAG" "$MIRROR_RELEASE_SHA256" > /tmp/release-asset.json
           download=$(jq -r .url /tmp/release-asset.json)
           digest=$(jq -r .sha256 /tmp/release-asset.json)
           curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 4 --max-time 90 --max-filesize 67108864 "$download" -o /tmp/giainen.zip

@@ -40,7 +40,7 @@ function check(config, pauseParser = isUpstreamPaused) {
             !truth.has(pause) && ['push', 'schedule', 'workflow_dispatch'].includes(event_name)
           );
           assert.equal(actual, expectProduction ? 'mirror-production' : 'mirror-verify-411');
-          const routeMode = route({event: event_name, ref, repository: repo, tag, paused: pauseParser(pause)});
+          const routeMode = route({event: event_name, ref, repository: repo, tag, releaseDigest: tag ? 'a'.repeat(64) : '', paused: pauseParser(pause)});
           if (run_attempt === '1') assert.equal(routeMode !== 'verify-only', expectProduction);
           states++;
         }

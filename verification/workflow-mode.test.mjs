@@ -13,7 +13,7 @@ const events = ['pull_request', 'pull_request_target', 'push', 'schedule', 'work
 let count = 0;
 for (const ref of refs) for (const event of events) for (const repository of [owner, 'fork/mirror'])
   for (const tag of ['', 'snapshot-v1', '../invalid']) for (const paused of [true, false]) {
-    const args = {event, ref, repository, tag, paused};
+    const args = {event, ref, repository, tag, releaseDigest: tag ? 'a'.repeat(64) : '', paused};
     const eligible = ref === main && repository === owner;
     if (eligible && event === 'workflow_dispatch' && tag === '../invalid') {
       assert.throws(() => mode(args));
@@ -71,6 +71,9 @@ const shellCases = [
   ['workflow_dispatch', main, 'rollback-2026-12-11', true, 'release'],
   ['workflow_dispatch', main, 'snapshot/2026', false, null],
   ['workflow_dispatch', main, 'a'.repeat(101), false, null],
+  ['workflow_dispatch', main, 'snapshot-v1', false, null, ''],
+  ['workflow_dispatch', main, 'snapshot-v1', false, null, 'A'.repeat(64)],
+  ['workflow_dispatch', main, '', false, null, 'a'.repeat(64)],
   ['schedule', main, '', true, 'verify-only'],
   ['schedule', main, '', 'TRUE', 'verify-only'],
   ['workflow_dispatch', main, 'rollback-2026-12-11', 'TrUe', 'release'],
@@ -80,14 +83,14 @@ const shellCases = [
 const temp = mkdtempSync(join(tmpdir(), 'mirror-route-'));
 try {
   const output = join(temp, 'github-output');
-  function run(body, [event, ref, tag, paused]) {
+  function run(body, [event, ref, tag, paused, , digestInput = tag ? 'a'.repeat(64) : '']) {
     writeFileSync(output, 'existing=value\n');
     const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', body], {
       cwd: new URL('..', import.meta.url),
       env: {
         PATH: process.env.PATH, GITHUB_OUTPUT: output, GITHUB_REPOSITORY: owner,
         GITHUB_EVENT_NAME: event, GITHUB_REF: ref, MIRROR_RELEASE_TAG: tag,
-        MIRROR_PAUSE_UPSTREAM: String(paused),
+        MIRROR_PAUSE_UPSTREAM: String(paused), MIRROR_RELEASE_SHA256: digestInput,
       },
       encoding: 'utf8',
     });
@@ -103,7 +106,7 @@ try {
   }
   const bad = shellCases.find(scenario => scenario[4] === null);
   assert.deepEqual(run(legacy, bad), [0, 'existing=value\nmode=\n']);
-  console.log('PASS: 10 Bash workflow cases; legacy masked-error negative control detected');
+  console.log('PASS: 13 Bash workflow cases; legacy masked-error negative control detected');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

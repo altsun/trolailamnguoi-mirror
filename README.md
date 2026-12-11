@@ -4,7 +4,7 @@ Bản sao không chính thức, lấy từ [gói HTML do TroLaiLamNguoi.com phá
 
 - **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/) sau khi có bản triển khai đầu tiên.
 - **Cập nhật:** workflow mở trang Icedrive công khai gắn trên trang nguồn, chọn đúng `giainen.zip` và tải bằng nút Download, không dùng tài khoản hay URL tải phiên tạm. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; chỉ bỏ qua nếu cả ZIP và commit dựng site trùng bản đang chạy. Khi giao diện nguồn đổi, workflow dừng, không ghi đè bản đã chạy.
-- **Dự phòng:** Sau khi workflow lên `main`, đính `giainen.zip` đã xác minh vào một GitHub Release không phải prerelease. Vào Actions → Publish verified mirror → Run workflow trên `main`, nhập đúng tag vào `release_tag`. Dùng tag dài 1–100 ký tự, bắt đầu bằng chữ hoặc số ASCII, phần còn lại chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối. Ví dụ: `snapshot-2026-12-11` hoặc `rollback-2026-12-11`; không dùng dấu `/`. Chỉ publish Release không tự triển khai. Workflow không đọc Latest, không mở quyền deploy cho tag và không commit ZIP vào Git.
+- **Dự phòng:** Sau khi workflow lên `main`, đính `giainen.zip` đã xác minh vào một GitHub Release không phải prerelease. Vào Actions → Publish verified mirror → Run workflow trên `main`, nhập đúng tag vào `release_tag` và SHA-256 của **tệp ZIP đã kiểm tra độc lập** vào `release_sha256` (64 ký tự hex viết thường). Nếu ZIP trên Release bị thay sau khi chọn, workflow từ chối thay vì đăng tệp khác. Dùng tag dài 1–100 ký tự, bắt đầu bằng chữ hoặc số ASCII, phần còn lại chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối. Ví dụ: `snapshot-2026-12-11` hoặc `rollback-2026-12-11`; không dùng dấu `/`. Chỉ publish Release không tự triển khai. Workflow không đọc Latest, không mở quyền deploy cho tag và không commit ZIP vào Git.
 - **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới từ push, lịch và chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy. Không dùng **Re-run jobs** để xuất bản lại: lần chạy lại không được lấy bản mới hoặc deploy. Hãy tạo lần chạy mới trên `main` để áp dụng trạng thái tạm dừng và mã hiện tại.
 - **Giới hạn:** trang nguồn khuyến nghị PC/laptop. Audio và media nhúng phụ thuộc dịch vụ gốc; script theo dõi của X bị CSP chặn. Không nhân bản audio hay video về repo.
  
@@ -22,7 +22,7 @@ CI của PR chỉ chạy fixture cục bộ và không tải nguồn thật hay 
 English: weekly Actions follows the normal public Icedrive Download UI, without
 credentials. The frozen Playwright dependency and disposable sandboxed browser
 are used only for acquisition; the checked archive is never executed by CI.
-For fallback or rollback, publish the reviewed ZIP as a stable Release, then dispatch the workflow on `main` with the exact `release_tag`; GitHub's asset digest is checked. Both snapshot and rollback tags must match `[A-Za-z0-9][A-Za-z0-9._-]{0,99}` (no slash). No tag gains Pages deployment permission. Set the optional repository variable `MIRROR_PAUSE_UPSTREAM=true` and let existing runs finish before a rollback that must persist.
+For fallback or rollback, publish the reviewed ZIP as a stable Release, then dispatch the workflow on `main` with the exact `release_tag` and independently verified ZIP hash in `release_sha256`. The GitHub asset digest and the downloaded bytes must both match that reviewed value. Both snapshot and rollback tags must match `[A-Za-z0-9][A-Za-z0-9._-]{0,99}` (no slash). No tag gains Pages deployment permission. Set the optional repository variable `MIRROR_PAUSE_UPSTREAM=true` and let existing runs finish before a rollback that must persist.
 
 Sandbox / Release routing: CI uses the supported Ubuntu 22.04 runner for
 Chromium with sandboxing still enabled. No host security settings are changed.
@@ -51,7 +51,7 @@ will render the source UI the same way.
 - `node verification/workflow-mode.test.mjs`: 420 trạng thái định tuyến,
   18 trạng thái so khớp bản đã deploy, 4 đối chứng sai. Cả hai job checkout
   và xác nhận cùng SHA bất biến. Lịch chỉ bỏ qua khi digest và SHA cùng khớp.
-  Mười ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
+  Mười ba ca Bash chạy đúng bước định tuyến trong workflow; đối chứng cho thấy
   lệnh cũ nuốt lỗi và ghi `mode=`. Không gọi GitHub hay deploy thật.
 - `node verification/download-budget.test.mjs`: 49 quyết định hữu hạn về
   dung lượng và một lần hủy tải giả đang ghi. Chromium dùng thư mục tạm riêng,
@@ -85,3 +85,9 @@ The publication verifier models all 10,100 combinations of queue size, rollback
 position, and next arrival class, rejecting the default replacement behavior
 as a negative control. This models admission of already pending runs,
 not dispatch order, cancellation by an operator, or a live deployment.
+
+Kiểm chứng ràng buộc ZIP / Release digest binding: `node verification/release.test.mjs`
+checks 48 combinations of operator-reviewed, GitHub-reported and downloaded
+digests. Two broken workflow links are rejected. This models digest binding,
+not authorship or live asset availability. Obtain the SHA-256 from the
+reviewed local file, not only from the mutable Release metadata.
