@@ -1,8 +1,5 @@
 name: Publish verified mirror
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -23,7 +20,7 @@ concurrency:
     ${{ github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
        (vars.MIRROR_PAUSE_UPSTREAM != 'true' &&
-        (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
+        (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
       && 'mirror-production' || format('mirror-verify-{0}', github.run_id) }}
   cancel-in-progress: false
   queue: max
@@ -41,14 +38,7 @@ jobs:
           persist-credentials: false
       - run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python3 verification/check.py
-          python3 verification/csp-prefix.py
-          node verification/download-budget.test.mjs
-          node verification/upstream.test.mjs
-          node verification/release.test.mjs
-          node verification/browser-profile.test.mjs
-          node verification/workflow-mode.test.mjs
-          node verification/publication.test.mjs
+          bash verification/run.sh
       - id: route
         env:
           MIRROR_RELEASE_TAG: ${{ inputs.release_tag }}

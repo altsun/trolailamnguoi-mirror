@@ -37,7 +37,7 @@ function check(config, pauseParser = isUpstreamPaused) {
           const actual = group(github, {release_tag: tag}, {MIRROR_PAUSE_UPSTREAM: pause.toLowerCase()}, {}, format);
           const expectProduction = run_attempt === '1' && ref === main && (
             event_name === 'workflow_dispatch' && tag !== '' ||
-            !truth.has(pause) && ['push', 'schedule', 'workflow_dispatch'].includes(event_name)
+            !truth.has(pause) && ['schedule', 'workflow_dispatch'].includes(event_name)
           );
           assert.equal(actual, expectProduction ? 'mirror-production' : 'mirror-verify-411');
           const routeMode = route({event: event_name, ref, repository: repo, tag, releaseDigest: tag ? 'a'.repeat(64) : '', paused: pauseParser(pause)});

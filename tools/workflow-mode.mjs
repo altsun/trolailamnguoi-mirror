@@ -14,7 +14,7 @@ export function mode({event, ref, repository, tag = '', releaseDigest = '', paus
     if (!validDigest(releaseDigest)) throw new Error('Enter the reviewed ZIP SHA-256 as 64 lowercase hex characters');
     return 'release';
   }
-  return !paused && ['push', 'schedule', 'workflow_dispatch'].includes(event) ? 'upstream' : 'verify-only';
+  return !paused && ['schedule', 'workflow_dispatch'].includes(event) ? 'upstream' : 'verify-only';
 }
 
 export function alreadyCurrent(marker, digest, revision) {
