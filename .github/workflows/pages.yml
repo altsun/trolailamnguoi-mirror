@@ -1,0 +1,71 @@
+name: Publish verified mirror
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1' # Monday 10:23 Asia/Ho_Chi_Minh
+permissions:
+  contents: read
+concurrency:
+  group: mirror-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      publish: ${{ steps.snapshot.outputs.publish }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || github.ref }}
+          persist-credentials: false
+      - run: python3 verification/check.py
+      - name: Select and build published snapshot
+        id: snapshot
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          url='https://api.github.com/repos/altsun/trolailamnguoi-mirror/releases/latest'
+          status=$(curl -sS --proto '=https' --max-time 20 --max-filesize 1048576 -o /tmp/release.json -w '%{http_code}' "$url")
+          if [ "$status" = 404 ]; then
+            echo 'No published backup yet; leaving Pages unchanged.'
+            exit 0
+          fi
+          test "$status" = 200
+          asset=$(jq -ce '[.assets[] | select(.name == "giainen.zip")] | if length == 1 then .[0] else error("expected one giainen.zip") end' /tmp/release.json)
+          download=$(jq -r .browser_download_url <<<"$asset")
+          digest=$(jq -r .digest <<<"$asset")
+          [[ "$download" =~ ^https://github\.com/altsun/trolailamnguoi-mirror/releases/download/[a-zA-Z0-9._-]+/giainen\.zip$ ]]
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          if [ "${{ github.event_name }}" = schedule ]; then
+            current=$(curl -fsS --proto '=https' --max-time 10 --max-filesize 4096 'https://altsun.github.io/trolailamnguoi-mirror/mirror-status.json' || true)
+            if [ "$(jq -r .sha256 <<<"$current" 2>/dev/null || true)" = "${digest#sha256:}" ]; then
+              echo 'Current snapshot already published.'
+              exit 0
+            fi
+          fi
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 4 --max-time 90 --max-filesize 67108864 "$download" -o /tmp/giainen.zip
+          python3 tools/build.py /tmp/giainen.zip dist "${digest#sha256:}"
+          echo publish=true >> "$GITHUB_OUTPUT"
+      - if: steps.snapshot.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: dist
+  deploy:
+    if: github.event_name != 'pull_request' && needs.validate.outputs.publish == 'true'
+    needs: validate
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
