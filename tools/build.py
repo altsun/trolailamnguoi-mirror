@@ -19,6 +19,8 @@ MAX_FILES = 5000
 # Reviewed inline scripts in the initial official snapshot. Updates that add
 # or alter script blocks require review before they can replace the live site.
 SCRIPTS = frozenset({
+    # Reviewed local archive index/filter; DOM-only, no network or storage.
+    '61031e125a1f38f57641a9fc31fede0fc1f6c3df5772f5e6d61d3dafe0edbd3f',
     'd52c554ead74cafbb7200e1c7e7c095b07ef0c33e632dec8df5c3ec8741ee521',
     '4e7c4b8e4affe34987fc5f2f9bd3c5a13046ae2bc11dc4031a7cc339c99218ae',
     'dc0fc2525f42176650f50cc144a288c59e648754525cbf6cedf3dc9dc93e4640',
@@ -56,7 +58,7 @@ def path_for(name):
         raise ValueError('unapproved path')
     if len(relative) == 1 and relative[0] in {'index.html', 'style.css'}:
         return relative[0]
-    if len(relative) == 2 and relative[0] in {'posts', 'categories'} and relative[1].endswith('.html'):
+    if len(relative) == 2 and relative[0] in {'posts', 'categories', 'tags'} and relative[1].endswith('.html'):
         return '/'.join(relative)
     raise ValueError('unexpected archive layout')
 
@@ -135,7 +137,7 @@ def build(archive, out, expected, revision):
             if kind == stat.S_IFDIR and not item.is_dir():
                 raise ValueError('inconsistent ZIP directory')
             if item.is_dir():
-                if rawpath not in {'static-site/', 'static-site/posts/', 'static-site/categories/'}:
+                if rawpath not in {'static-site/', 'static-site/posts/', 'static-site/categories/', 'static-site/tags/'}:
                     raise ValueError('unapproved ZIP directory')
                 continue
             target = path_for(rawpath)
