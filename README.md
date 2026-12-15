@@ -3,7 +3,7 @@
 Bản sao không chính thức, lấy từ [gói HTML do TroLaiLamNguoi.com phát hành](https://trolailamnguoi.com/files/sao-luu-trolailamnguoi.html). Trang nguồn cho phép đưa gói sao lưu lên web cá nhân. Bản quyền nội dung thuộc các tác giả gốc; repo không cấp phép lại cho nội dung nguồn.
 
 - **Đọc bản sao:** [GitHub Pages](https://altsun.github.io/trolailamnguoi-mirror/).
-- **Cập nhật:** workflow mở trang Icedrive công khai gắn trên trang nguồn, chọn đúng `giainen.zip` và tải bằng nút Download, không dùng tài khoản hay URL tải phiên tạm. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; chỉ bỏ qua nếu cả ZIP và commit dựng site trùng bản đang chạy. Khi giao diện nguồn đổi, workflow dừng, không ghi đè bản đã chạy.
+- **Cập nhật:** workflow tải đúng URL HTTPS công khai của `giainen.zip` do trang hướng dẫn chính thức công bố, không đăng nhập hoặc theo redirect. Chạy mỗi thứ Hai 10:23 giờ Việt Nam; chỉ bỏ qua nếu cả ZIP và commit dựng site trùng bản đang chạy. Khi URL hoặc nội dung không qua kiểm tra, workflow dừng, không ghi đè bản đã chạy.
 - **Dự phòng:** Sau khi workflow lên `main`, đính `giainen.zip` đã xác minh vào một GitHub Release không phải prerelease. Vào Actions → Publish verified mirror → Run workflow trên `main`, nhập đúng tag vào `release_tag` và SHA-256 của **tệp ZIP đã kiểm tra độc lập** vào `release_sha256` (64 ký tự hex viết thường). Nếu ZIP trên Release bị thay sau khi chọn, workflow từ chối thay vì đăng tệp khác. Dùng tag dài 1–100 ký tự, bắt đầu bằng chữ hoặc số ASCII, phần còn lại chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối. Ví dụ: `snapshot-2026-12-11` hoặc `rollback-2026-12-11`; không dùng dấu `/`. Chỉ publish Release không tự triển khai. Workflow không đọc Latest, không mở quyền deploy cho tag và không commit ZIP vào Git.
 - **Giữ bản đang chạy:** bản không qua kiểm tra không được deploy. Khi cần rollback có duyệt, chọn đúng tag có ZIP cũ đã xác minh. Nếu cần giữ bản cũ, đặt biến repo `MIRROR_PAUSE_UPSTREAM=true` trước khi rollback để chặn các lượt tải mới theo lịch hoặc chạy tay để trống tag; chờ lượt đang chạy kết thúc trước khi rollback. Bỏ biến để quay lại cập nhật tự động. Kiểm tra digest trên Pages sau khi deploy. Không dùng **Re-run jobs** để xuất bản lại: lần chạy lại không được lấy bản mới hoặc deploy. Hãy tạo lần chạy mới trên `main` để áp dụng trạng thái tạm dừng và mã hiện tại.
 - **Giới hạn:** trang nguồn khuyến nghị PC/laptop. Audio và media nhúng phụ thuộc dịch vụ gốc; script theo dõi của X bị CSP chặn. Không nhân bản audio hay video về repo.
@@ -17,30 +17,20 @@ Bản đầu tải từ Icedrive, 19.520.504 byte, SHA-256 `2781532590683c3501c7
 Luồng tải công khai: chạy `node verification/upstream.test.mjs` để kiểm tra
 480 tổ hợp URL đích, kiểu vận chuyển, tên tệp và kích thước theo bảng chân trị.
 Digest của nguồn Icedrive là dấu vân tay của tải thực tế, không phải chữ ký tác giả.
-Workflow **CI** chỉ chạy fixture ngoại tuyến cho PR và push lên `main`. Workflow **Publish verified mirror** giữ lịch thứ Hai và chạy tay trên `main`; lỗi tải Icedrive chỉ làm đỏ lượt xuất bản đó và giữ nguyên bản đang chạy.
+Workflow **CI** chỉ chạy fixture ngoại tuyến cho PR và push lên `main`. Workflow **Publish verified mirror** giữ lịch thứ Hai và chạy tay trên `main`; lỗi tải nguồn chỉ làm đỏ lượt xuất bản đó và giữ nguyên bản đang chạy.
  
-English: weekly Actions follows the normal public Icedrive Download UI, without
-credentials. The frozen Playwright dependency and disposable sandboxed browser
-are used only for acquisition; the checked archive is never executed by CI.
+English: scheduled Actions downloads the exact public ZIP URL listed by the
+publisher, with a 64 MiB limit and no redirects. Acquisition no longer needs
+Icedrive or Chromium. The archive validator and CSP checks still gate publication.
 For fallback or rollback, publish the reviewed ZIP as a stable Release, then dispatch the workflow on `main` with the exact `release_tag` and independently verified ZIP hash in `release_sha256`. The GitHub asset digest and the downloaded bytes must both match that reviewed value. Both snapshot and rollback tags must match `[A-Za-z0-9][A-Za-z0-9._-]{0,99}` (no slash). No tag gains Pages deployment permission. Set the optional repository variable `MIRROR_PAUSE_UPSTREAM=true` and let existing runs finish before a rollback that must persist.
 
-Sandbox / Release routing: CI uses the supported Ubuntu 22.04 runner for
-Chromium with sandboxing still enabled. No host security settings are changed.
 `node verification/release.test.mjs` checks two distinct Release responses,
 including a non-latest rollback, and rejects 13 malformed or mismatched
 events/assets; it does not call GitHub or publish a release.
 
-On missing-file errors, the public downloader uses Playwright's documented
-full Chromium headless channel (not the separate headless-shell build) and
-waits up to 45 seconds for the exact filename. If the public page still does
-not expose the item, the publication run fails with its phase and redacted status counters;
-the previous deployment is left unchanged. No alternate identities or
-anti-bot workarounds are used. Run `node verification/browser-profile.test.mjs`
-to check the exact compatible install/launch pair and five rejected profile
-variants. This narrow profile check is not proof that the external site is
-available, that Chromium's sandbox has no defects, or that every browser
-will render the source UI the same way.
-
+A failed transfer or archive audit leaves the previous deployment unchanged.
+The SHA-256 records the transferred bytes; it is not an author signature.
+The old Icedrive downloader is kept for reference and is no longer used by Pages.
 
 ## Checks added for review / Kiểm chứng bổ sung
 
@@ -118,5 +108,26 @@ wiring and 160 routing states. Seven negative controls cover reintroducing
 PR/push publication, dropping main CI, widening permissions, changing
 the schedule, adding network acquisition to fixtures, and a push route
 that reaches upstream. The model reads the shipped workflows and runs the real
-router offline; it does not simulate GitHub's scheduler or Icedrive availability.
-CI xanh chỉ xác nhận fixture, không xác nhận Icedrive hoạt động.
+router offline; it does not simulate GitHub's scheduler or upstream availability.
+CI xanh chỉ xác nhận fixture, không xác nhận nguồn hoạt động.
+
+### Direct ZIP cutover verification
+
+Run `bash verification/run.sh`. The acquisition harness exercises the shipped
+shell entry point over 96 combinations of transfer status, HTTP code, byte
+count and existing destinations, against a separate expected-acceptance table.
+It also detects four weakened variants (HTTP status, nonempty body, redirect,
+source URL). Any failed case must leave no new destination or partial file.
+The ZIP harness verifies the newly admitted `tags/*.html` shape with 314 bounded
+paths and nine invalid ZIPs, including executable entries under `tags/`.
+No CSP directive was relaxed. The one extra exact hash is the archive's reviewed
+DOM-only category index/filter code (no network, storage, or HTML injection);
+an arbitrary new script still rejects the whole staged build.
+
+On 2026-12-15 ICT the former builder refused the new upstream script and then the
+new archive layout. The patched direct acquisition fetched the exact official
+ZIP twice (19,962,825 bytes, SHA-256
+`e9b7f5cde610678175df02b0b6c019fef4c4cd2215ada039eb094d5b26dd81b7`).
+The patched builder staged 1,415 HTML files without publishing them. The local
+fixture run validates bounded control flow and atomic staging, not GitHub
+network availability, publisher identity beyond HTTPS, or future archive formats.
