@@ -131,3 +131,16 @@ ZIP twice (19,962,825 bytes, SHA-256
 The patched builder staged 1,415 HTML files without publishing them. The local
 fixture run validates bounded control flow and atomic staging, not GitHub
 network availability, publisher identity beyond HTTPS, or future archive formats.
+
+#### In-flight disk ceiling
+
+On the Ubuntu runner, Bash sets the process file-size limit before executing
+curl. This enforces 67,108,864 bytes even if the server omits Content-Length
+and curl is older than 8.4.0. A failed transfer is cleaned up before any archive
+can reach the builder. `node verification/direct-source.test.mjs` exercises
+the real OS limit with a synthetic transport: byte 67,108,864 is writable,
+the next byte fails with EFBIG, and no partial or destination survives.
+The witness passes with and without inherited POSIX mode. Removing the
+kernel limit allows the extra write even though the final size check rejects
+publication. This is a local Linux file-size guarantee, not a bandwidth cap
+or an availability test of the upstream host.
