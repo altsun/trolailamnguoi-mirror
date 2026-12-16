@@ -144,3 +144,20 @@ The witness passes with and without inherited POSIX mode. Removing the
 kernel limit allows the extra write even though the final size check rejects
 publication. This is a local Linux file-size guarantee, not a bandwidth cap
 or an availability test of the upstream host.
+
+#### Release and rollback disk ceiling
+
+The exact stable Release and rollback paths share the same capped acquisition
+step in `.github/workflows/pages.yml`: the kernel limit is installed before
+curl writes to a temporary file. HTTPS-only redirects (at most four), the
+operator-reviewed SHA-256 and exact-tag selection remain mandatory. Curl's
+configuration file is ignored. Only HTTP 200, a nonempty ZIP of at most 64 MiB,
+and a matching downloaded SHA-256 allow promotion to the builder's input.
+Failed transfers or checks remove the temporary file; the current published
+snapshot remains untouched. This is a per-file extent limit, not a total disk
+quota.
+
+Run `node verification/release.test.mjs` or `bash verification/run.sh`.
+See [the Release disk-budget verification](verification/release-disk-budget.md)
+for the specification, independent known-answer cases, model, controls and
+limits. No real Release asset or deployment is needed.
