@@ -23,3 +23,9 @@ Read and follow [the shared PR attribution rule](.agents/rules/shared/pr-attribu
 Pinned source: [Agent Ops core Git rule, attribution section](https://github.com/altsun/agent-ops/blob/375b4d6ef149fd72670e6fec854d3d3aefab9951/catalog/rules/core/git.md#agent-created-pull-request-attribution).
 
 This adopts only that section for the `main` branch, preserving the existing verification pin and other guidance. See the [local provenance and adoption checks](verification/pr-attribution/README.md). Label presence is a declaration, not review, release, deployment or security authority; no historical relabeling or new write permission.
+
+## Shared agent-created issue attribution
+
+Read and follow [the shared issue attribution rule](.agents/rules/shared/issue-attribution.md) when creating an issue. This adopts only the issue-specific section; existing PR attribution, verification, and other governance remain unchanged.
+
+Pinned source: [Agent Ops canonical issue attribution](https://github.com/altsun/agent-ops/blob/2415ba5ff57e52eb5e72416fa6374fae5c8cb8e7/catalog/rules/core/git.md#agent-created-issue-attribution). See the [local adoption check](verification/issue-attribution/README.md).
