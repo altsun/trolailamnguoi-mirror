@@ -29,3 +29,23 @@ This adopts only that section for the `main` branch, preserving the existing ver
 Read and follow [the shared issue attribution rule](.agents/rules/shared/issue-attribution.md) when creating an issue. This adopts only the issue-specific section; existing PR attribution, verification, and other governance remain unchanged.
 
 Pinned source: [Agent Ops canonical issue attribution](https://github.com/altsun/agent-ops/blob/2415ba5ff57e52eb5e72416fa6374fae5c8cb8e7/catalog/rules/core/git.md#agent-created-issue-attribution). See the [local adoption check](verification/issue-attribution/README.md).
+
+## Shared merge-commit and post-merge governance (Phase 1)
+
+Read and follow [the shared merge and cleanup governance sections](.agents/rules/shared/merge-cleanup-governance.md).
+This adoption applies only to the owner-controlled `main` branch and its
+reviewed PRs. Preserve all real refs and worktrees; **no operational cleanup,
+automatic branch deletion, cleanup task, executor or hook installation**.
+Phase 2 remains HOLD under Agent Ops #309; overall #288 remains open.
+Repository merge settings and protected-branch rules require separate
+authorized, verified changes; this file does not make or authorize them.
+All existing attribution, verification and independent review rules remain
+in effect. Preserve verified archive identity, publication/rollback controls
+and historical receipts. This guidance-only adoption grants no manual
+publication, workflow dispatch, rollback or deployment authority; separately
+authorized existing scheduled publication remains governed by its exact
+unchanged workflow and admission gates.
+
+Pinned canonical sections: [Merge commits](https://github.com/altsun/agent-ops/blob/320b1385ca3cde6140c07b17b60bebab3d491efb/catalog/rules/core/git.md#merge-commits-required)
+and [Post-merge cleanup](https://github.com/altsun/agent-ops/blob/320b1385ca3cde6140c07b17b60bebab3d491efb/catalog/rules/core/git.md#post-merge-cleanup).
+See the [offline adoption evidence](verification/shared-rule-merge-cleanup-adoption/README.md).
